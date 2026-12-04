@@ -85,10 +85,17 @@ flowchart LR
 
 ## Instalasi
 
-### Syarat Sistem
-- **OS:** Windows 10 (21H2 / Build 20348 ke atas) atau Windows 11 64-bit.
-- **Runtime:** Microsoft Edge WebView2 (sudah terpasang bawaan di Windows 11).
-- **Virtual Audio Device (untuk OBS / Discord):** Pasang **VB-CABLE** atau **VB-Audio Hi-Fi Cable** jika ingin memisahkan output `STREAM`.
+### Kebutuhan Sistem & Prasyarat
+
+| Kebutuhan | Status | Keterangan & Tautan |
+| :--- | :--- | :--- |
+| **Windows 10 (21H2 / Build 20348+) atau Windows 11 (64-bit)** | **Wajib** | Per-app audio capture menggunakan **WASAPI Process Loopback** yang tersedia mulai Windows 10 Build 20348 ke atas. |
+| **Microsoft Edge WebView2 Runtime** | **Wajib** | Mesin antarmuka Tauri v2 (sudah bawaan Windows 11). Pengguna Windows 10 dapat mengunduhnya di [Microsoft Edge WebView2](https://developer.microsoft.com/en-us/microsoft-edge/webview2/). |
+| **Izin Mikrofon Windows (`Desktop Apps`)** | **Wajib (untuk `MIC`)** | Pastikan **Windows Settings -> Privacy & security -> Microphone -> Let desktop apps access your microphone** aktif (`ON`) agar `MIC`, `RNNOISE`, dan `DUCK` menerima sinyal. |
+| **VB-CABLE atau VB-Audio Hi-Fi Cable** | **Wajib untuk OBS / Discord** | Menyalurkan bus **`STREAM`** keluar dari Lunamix ([vb-audio.com/Cable](https://vb-audio.com/Cable/)). Tanpa kabel virtual, Lunamix hanya berfungsi untuk monitoring lokal. Biarkan Default Output Windows tetap pada headset fisik. |
+| **Format Audio 48000 Hz (48 kHz)** | **Disarankan** | Selaras dengan engine **48 kHz, 32-bit float** Lunamix untuk mencegah *resampling* berlebih (wajib seragam pada `VB-Audio Hi-Fi Cable`). |
+| **Headset / IEM & Mikrofon Fisik** | **Disarankan** | Mencegah suara game/musik dari speaker bocor kembali ke mikrofon saat memakai `RNNOISE`, `FAR MIC`, atau `DUCK`. |
+| **Plugin VST3 / VST2 64-bit (`.vst3` / `.dll` x64)** | **Opsional** | Hanya jika menggunakan fitur **`VST` Rack**. Plugin 32-bit (x86) tidak didukung. |
 
 ### Langkah Install
 1. Unduh installer dari [GitHub Releases v0.1.0](https://github.com/Dawnistrator/Lunamix/releases/tag/v0.1.0):
