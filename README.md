@@ -11,7 +11,7 @@ Memisahkan audio yang Anda dengar di headset (`MONITOR`) dari audio yang dikirim
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-000000?style=flat-square&labelColor=000000&color=1a1a1a" alt="Windows 10/11 x64" />
   <img src="https://img.shields.io/badge/Engine-48%20kHz%20%7C%2032--bit%20Float%20%7C%2010%20ms-000000?style=flat-square&labelColor=000000&color=1a1a1a" alt="48 kHz 32-bit Float 10 ms" />
   <img src="https://img.shields.io/badge/Stack-Tauri%20v2%20%7C%20Rust%20%7C%20React%2019-000000?style=flat-square&labelColor=000000&color=1a1a1a" alt="Tauri v2 Rust React 19" />
-  <a href="https://github.com/Dawnistrator/Lunamix/releases/tag/v0.1.0">
+  <a href="https://github.com/Hytam-Tech/Lunamix/releases/tag/v0.1.0">
     <img src="https://img.shields.io/badge/Release-v0.1.0-FFFFFF?style=flat-square&labelColor=000000&color=FFFFFF" alt="Release v0.1.0" />
   </a>
 </p>
@@ -98,7 +98,7 @@ flowchart LR
 | **Plugin VST3 / VST2 64-bit (`.vst3` / `.dll` x64)** | **Opsional** | Hanya jika menggunakan fitur **`VST` Rack**. Plugin 32-bit (x86) tidak didukung. |
 
 ### Langkah Install
-1. Unduh installer dari [GitHub Releases v0.1.0](https://github.com/Dawnistrator/Lunamix/releases/tag/v0.1.0):
+1. Unduh installer dari [GitHub Releases v0.1.0](https://github.com/Hytam-Tech/Lunamix/releases/tag/v0.1.0):
    - **`Lunamix_0.1.0_x64-setup.exe`** (installer langsung), atau
    - **`Lunamix-v0.1.0-Windows-x64.zip`** (berisi installer + panduan `CARA_PAKAI.txt`).
 2. Jalankan `Lunamix_0.1.0_x64-setup.exe`. Jika Windows SmartScreen muncul karena aplikasi belum ditandatangani sertifikat komersial, klik **More info** lalu **Run anyway**.
