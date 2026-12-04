@@ -1,0 +1,56 @@
+[workspace]
+resolver = "2"
+members = [".", "crates/audio-dsp", "crates/audio-backend-win", "crates/audio-vst-win"]
+
+[workspace.package]
+edition = "2021"
+rust-version = "1.85"
+
+[workspace.dependencies]
+audio-dsp = { path = "crates/audio-dsp" }
+audio-backend-win = { path = "crates/audio-backend-win" }
+audio-vst-win = { path = "crates/audio-vst-win" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+ringbuf = "0.6"
+windows = "0.62"
+windows-core = "0.62"
+
+[workspace.lints.clippy]
+correctness = "deny"
+suspicious = "warn"
+style = "warn"
+complexity = "warn"
+perf = "warn"
+
+[package]
+name = "lunamix"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "lunamix_lib"
+crate-type = ["rlib"]
+
+[dependencies]
+audio-dsp = { path = "crates/audio-dsp", features = ["serde"] }
+audio-backend-win.workspace = true
+audio-vst-win.workspace = true
+ringbuf.workspace = true
+tauri = { version = "2", features = ["tray-icon"] }
+serde.workspace = true
+serde_json.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[lints]
+workspace = true
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

@@ -1,0 +1,148 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Backgrounds */
+  --bg-pitch: #000000;
+  --bg-inverted: #ffffff;
+
+  /* Borders (1px solid) */
+  --border-grid: rgba(255, 255, 255, 0.25);
+  --border-active: #ffffff;
+
+  /* Typography */
+  --text-primary: #ffffff;
+  --text-secondary: rgba(255, 255, 255, 0.55);
+  --text-inverted: #000000;
+}
+
+@font-face {
+  font-family: 'HelveticaLocal';
+  src: url('../assets/fonts/texgyreheros-regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'HelveticaLocal';
+  src: url('../assets/fonts/texgyreheros-bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  border-radius: 0px !important;
+  box-shadow: none !important;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background-color: var(--bg-pitch);
+  color: var(--text-primary);
+  font-family: 'Helvetica Neue', 'Helvetica', 'HelveticaLocal', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow: hidden;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.tech-label {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+/* Native vertical range input overlay: transparent track/thumb, accessible keyboard/pointer control */
+.fader-range-vertical {
+  appearance: none;
+  -webkit-appearance: none;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: ns-resize;
+}
+
+.fader-range-vertical:focus-visible {
+  outline: 1px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.fader-range-vertical::-webkit-slider-runnable-track {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+}
+
+.fader-range-vertical::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 24px;
+  height: 10px;
+  border: 0;
+  background: transparent;
+}
+
+.fader-range-vertical::-moz-range-track {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+}
+
+.fader-range-vertical::-moz-range-thumb {
+  width: 24px;
+  height: 10px;
+  border: 0;
+  background: transparent;
+}
+
+.no-number-spinner::-webkit-outer-spin-button,
+.no-number-spinner::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.no-number-spinner {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+button:not(:disabled),
+select:not(:disabled),
+input[type='range']:not(:disabled) {
+  cursor: pointer;
+}
+
+button:disabled,
+select:disabled,
+input[type='range']:disabled {
+  cursor: not-allowed;
+}
+
+.vu-canvas-container {
+  content-visibility: auto;
+  contain-intrinsic-size: 28px 200px;
+}

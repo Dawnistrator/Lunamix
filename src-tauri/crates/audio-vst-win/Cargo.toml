@@ -1,0 +1,27 @@
+[package]
+name = "audio-vst-win"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+audio-dsp.workspace = true
+ringbuf.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+libloading = "0.8"
+vst3-host = { version = "0.11.2", default-features = false }
+windows-core.workspace = true
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_System_Com",
+  "Win32_System_LibraryLoader",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_Graphics_Gdi",
+] }
+
+[lints]
+workspace = true
