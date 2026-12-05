@@ -46,6 +46,16 @@ pub fn assign_app_to_channel(
     state.assign_app_to_channel(pid, &channel_id)
 }
 
+/// Enables or disables automatic active-game detection on an App mixer channel strip.
+#[tauri::command]
+pub fn set_channel_auto_game(
+    state: State<'_, AudioEngineState>,
+    channel_id: String,
+    enabled: bool,
+) -> Result<EngineSnapshotDto, String> {
+    state.set_channel_auto_game(&channel_id, enabled)
+}
+
 /// Maps a physical microphone device ID (`None` detaches) to the MIC channel strip.
 #[tauri::command]
 pub fn assign_mic_to_channel(

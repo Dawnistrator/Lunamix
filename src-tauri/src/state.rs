@@ -1,5 +1,6 @@
 //! Lock-free shared audio engine state and real-time mixing thread.
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
@@ -9,11 +10,14 @@ use std::time::{Duration, Instant};
 use audio_backend_win::capture::{
     enumerate_audio_sessions, is_process_alive, ProcessLoopbackCapture,
 };
+use audio_backend_win::game_detect::{
+    detect_best_game_session, foreground_window_pid, is_known_non_game_pid,
+};
 use audio_backend_win::mic::{enumerate_input_devices, MicCaptureStream};
 use audio_backend_win::output::{enumerate_output_devices, WasapiOutputStream};
 use audio_backend_win::{
     create_audio_ring_buffer, elevate_current_thread_rt, is_autostart_enabled, AudioRingConsumer,
-    AudioRingProducer, HighResTimer, JitterReadStatus, StereoJitterReader,
+    AudioRingProducer, AudioSessionInfo, HighResTimer, JitterReadStatus, StereoJitterReader,
     DEFAULT_JITTER_HIGH_WATER_FRAMES, DEFAULT_JITTER_TARGET_FRAMES, DEFAULT_RING_FRAMES,
 };
 use audio_dsp::{
@@ -85,6 +89,7 @@ pub struct ChannelStateDto {
     pub monitor_mute: bool,
     pub solo: bool,
     pub linked: bool,
+    pub auto_game: bool,
     pub duck_enabled: bool,
     pub duck_amount_db: f32,
     pub eq_enabled: bool,
@@ -511,6 +516,7 @@ struct ChannelAssignment {
     label: String,
     enabled: bool,
     linked: bool,
+    auto_game: bool,
     pid: Option<u32>,
     app_name: Option<String>,
     saved_app_name: Option<String>,
@@ -604,6 +610,7 @@ impl ControlPlane {
             if let Some(meta) = self.config.channel_metas.iter_mut().find(|m| m.index == idx) {
                 meta.label = ch.label.clone();
                 meta.enabled = ch.enabled;
+                meta.auto_game = Some(ch.auto_game);
             }
             let saved_vsts: Vec<SavedVstSlotConfig> = self.vst_slot_ids[idx]
                 .iter()
@@ -708,6 +715,11 @@ impl AudioEngineState {
                     label: meta.label.clone(),
                     enabled: if meta.index == 0 { true } else { meta.enabled },
                     linked: false,
+                    auto_game: if kind == ChannelKind::App {
+                        meta.auto_game.unwrap_or(meta.index == 1)
+                    } else {
+                        false
+                    },
                     pid: None,
                     app_name: None,
                     saved_app_name,
@@ -801,6 +813,7 @@ impl AudioEngineState {
                     monitor_mute: a.monitor_mute.load(Ordering::Relaxed),
                     solo: a.solo.load(Ordering::Relaxed),
                     linked: ch.linked,
+                    auto_game: ch.auto_game,
                     duck_enabled: a.duck_enabled.load(Ordering::Relaxed),
                     duck_amount_db: a.duck_amount_db.load(Ordering::Relaxed),
                     eq_enabled: eq.enabled,
@@ -932,6 +945,8 @@ impl AudioEngineState {
             }
         }
 
+        let _ = reconcile_auto_game_slots(&mut control, &raw_sessions);
+
         Ok(raw_sessions
             .into_iter()
             .map(|s| {
@@ -1008,6 +1023,7 @@ impl AudioEngineState {
             }
             control.channels[slot].pid = None;
             control.channels[slot].app_name = None;
+            control.channels[slot].auto_game = false;
 
             if pid > 0 {
                 let (prod, cons) = create_audio_ring_buffer(DEFAULT_RING_FRAMES);
@@ -1290,8 +1306,14 @@ impl AudioEngineState {
                         changed = true;
                     }
                 }
-                if control.channels[slot].pid.is_none()
-                    && control.channels[slot].saved_app_name.is_some()
+                if (control.channels[slot].pid.is_none()
+                    && control.channels[slot].saved_app_name.is_some())
+                    || (control.channels[slot].auto_game && control.channels[slot].pid.is_none())
+                    || (control.channels[slot].auto_game
+                        && control.channels[slot].pid.is_some()
+                        && foreground_window_pid().is_some_and(|fg| {
+                            Some(fg) != control.channels[slot].pid && !is_known_non_game_pid(fg)
+                        }))
                 {
                     needs_session_scan = true;
                 }
@@ -1343,7 +1365,64 @@ impl AudioEngineState {
             }
         }
 
+        if reconcile_auto_game_slots(&mut control, &sessions) {
+            changed = true;
+        }
+
         changed
+    }
+
+    /// Enables or disables automatic active-game detection on an App channel strip.
+    pub fn set_channel_auto_game(
+        &self,
+        channel_id: &str,
+        enabled: bool,
+    ) -> Result<EngineSnapshotDto, String> {
+        let slot = parse_channel_index(channel_id)?;
+        let scanned_sessions = if enabled {
+            enumerate_audio_sessions().ok()
+        } else {
+            None
+        };
+
+        {
+            let mut control = self
+                .control
+                .lock()
+                .map_err(|_| "control plane lock poisoned".to_string())?;
+            if !control.channels[slot].enabled {
+                return Err(format!("channel {channel_id} is disabled"));
+            }
+            if control.channels[slot].kind != ChannelKind::App {
+                return Err(format!(
+                    "channel {channel_id} is reserved for physical mic input"
+                ));
+            }
+            control.drain_retired();
+
+            let was_auto = control.channels[slot].auto_game;
+            control.channels[slot].auto_game = enabled;
+            if enabled {
+                let target_id = control.channels[slot].id.clone();
+                control.channels[slot].saved_app_name = None;
+                control.config.channel_app_names.remove(&target_id);
+                if !was_auto && control.channels[slot].pid.is_some() {
+                    let _ = control.send_rt(RtCommand::DetachCapture { slot });
+                    if let Some(mut cap) = control.channels[slot].capture.take() {
+                        cap.stop();
+                    }
+                    control.channels[slot].pid = None;
+                    control.channels[slot].app_name = None;
+                }
+                if let Some(ref sessions) = scanned_sessions {
+                    let _ = reconcile_auto_game_slots(&mut control, sessions);
+                }
+            }
+
+            let _ = control.persist_config(&self.atomics);
+        }
+
+        Ok(self.snapshot())
     }
 
     /// Saves current atomic fader/mute/solo/DSP parameters to the active profile on disk.
@@ -1732,6 +1811,7 @@ impl AudioEngineState {
             control.vst_slot_ids[slot].clear();
             control.drain_retired();
             control.channels[slot].enabled = false;
+            control.channels[slot].auto_game = false;
             control.channels[slot].pid = None;
             control.channels[slot].app_name = None;
             control.channels[slot].saved_app_name = None;
@@ -2025,6 +2105,96 @@ fn hydrate_initial_apps(control: &mut ControlPlane) {
             }
         }
     }
+
+    let _ = reconcile_auto_game_slots(control, &sessions);
+}
+
+fn reconcile_auto_game_slots(control: &mut ControlPlane, sessions: &[AudioSessionInfo]) -> bool {
+    let mut changed = false;
+    let fg_pid = foreground_window_pid();
+
+    for slot in 0..control.channels.len() {
+        if !control.channels[slot].enabled
+            || control.channels[slot].kind != ChannelKind::App
+            || !control.channels[slot].auto_game
+        {
+            continue;
+        }
+
+        let mut excluded_pids = HashSet::new();
+        let mut excluded_names = HashSet::new();
+        for (other_idx, other) in control.channels.iter().enumerate() {
+            if other_idx == slot {
+                continue;
+            }
+            if let Some(pid) = other.pid {
+                excluded_pids.insert(pid);
+            }
+            if other.enabled {
+                if let Some(ref name) = other.saved_app_name {
+                    excluded_names.insert(name.to_ascii_lowercase());
+                }
+            }
+        }
+
+        if control.channels[slot].pid.is_none() {
+            if let Some(target) =
+                detect_best_game_session(sessions, &excluded_pids, &excluded_names)
+            {
+                let (prod, cons) = create_audio_ring_buffer(DEFAULT_RING_FRAMES);
+                if let Ok(capture) = ProcessLoopbackCapture::start(target.pid, prod) {
+                    if control
+                        .send_rt(RtCommand::AttachCapture {
+                            slot,
+                            consumer: cons,
+                        })
+                        .is_ok()
+                    {
+                        control.channels[slot].pid = Some(target.pid);
+                        control.channels[slot].app_name = Some(target.process_name.clone());
+                        control.channels[slot].capture = Some(ActiveCapture::Process(capture));
+                        changed = true;
+                    }
+                }
+            }
+        } else if let (Some(cur_pid), Some(fg)) = (control.channels[slot].pid, fg_pid) {
+            if fg != cur_pid && !excluded_pids.contains(&fg) && !is_known_non_game_pid(fg) {
+                if let Some(fg_session) = sessions.iter().find(|s| s.pid == fg && s.is_active) {
+                    let single = [fg_session.clone()];
+                    if let Some(target) =
+                        detect_best_game_session(&single, &excluded_pids, &excluded_names)
+                    {
+                        let (prod, cons) = create_audio_ring_buffer(DEFAULT_RING_FRAMES);
+                        if let Ok(capture) = ProcessLoopbackCapture::start(target.pid, prod) {
+                            let _ = control.send_rt(RtCommand::DetachCapture { slot });
+                            if let Some(mut old) = control.channels[slot].capture.take() {
+                                old.stop();
+                            }
+                            if control
+                                .send_rt(RtCommand::AttachCapture {
+                                    slot,
+                                    consumer: cons,
+                                })
+                                .is_ok()
+                            {
+                                control.channels[slot].pid = Some(target.pid);
+                                control.channels[slot].app_name =
+                                    Some(target.process_name.clone());
+                                control.channels[slot].capture =
+                                    Some(ActiveCapture::Process(capture));
+                                changed = true;
+                            } else {
+                                control.channels[slot].pid = None;
+                                control.channels[slot].app_name = None;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    changed
 }
 
 fn hydrate_initial_outputs(control: &mut ControlPlane) {

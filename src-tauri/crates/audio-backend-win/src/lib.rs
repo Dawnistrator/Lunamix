@@ -2,6 +2,7 @@
 
 pub mod autostart;
 pub mod capture;
+pub mod game_detect;
 pub mod hotplug;
 pub mod jitter;
 pub mod mic;
@@ -9,6 +10,10 @@ pub mod output;
 pub mod rt_timer;
 
 pub use autostart::{is_autostart_enabled, set_autostart_enabled};
+pub use game_detect::{
+    detect_best_game_session, foreground_window_pid, is_denylisted_process_name,
+    is_known_non_game_pid, score_game_candidate, WindowSignal, GAME_SCORE_THRESHOLD,
+};
 
 pub use jitter::{
     JitterReadStatus, StereoJitterReader, DEFAULT_JITTER_HIGH_WATER_FRAMES,
@@ -43,6 +48,7 @@ pub struct AudioSessionInfo {
     pub pid: u32,
     pub process_name: String,
     pub display_name: String,
+    pub exe_path: Option<String>,
     pub is_active: bool,
 }
 

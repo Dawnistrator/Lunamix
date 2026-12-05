@@ -31,7 +31,7 @@ Memisahkan audio yang Anda dengar di headset (`MONITOR`) dari audio yang dikirim
 ## Fitur Utama
 
 ### Dual-Submix Routing (`STR` & `MON`)
-Setiap kanal memiliki dua fader terpisah: **Stream (`STR`)** dengan batang putih solid untuk audiens, dan **Monitor (`MON`)** dengan garis berongga untuk headset Anda. Mendukung hingga **8 kanal aktif** (`+ CH`), `SOLO` khusus monitor tanpa memutus audio ke stream, `LINK` untuk mengunci kedua fader, serta *auto-reattach* (`AUTO:`) dalam sekitar 2 detik saat aplikasi yang sudah dipetakan dibuka ulang.
+Setiap kanal memiliki dua fader terpisah: **Stream (`STR`)** dengan batang putih solid untuk audiens, dan **Monitor (`MON`)** dengan garis berongga untuk headset Anda. Mendukung hingga **8 kanal aktif** (`+ CH`), `SOLO` khusus monitor tanpa memutus audio ke stream, `LINK` untuk mengunci kedua fader, deteksi game aktif otomatis (**`AUTO`** pada strip `GAME`), serta *auto-reattach* (`AUTO:`) dalam sekitar 2 detik saat aplikasi yang sudah dipetakan dibuka ulang.
 
 ### Streaming Voice FX Chain (`MIC`)
 Kanal `MIC` dibekali rantai pemrosesan suara real-time zero-allocation yang dapat diakses langsung lewat pintasan `RNNOISE` / `COMP` atau panel `FX`:
@@ -122,8 +122,8 @@ flowchart LR
    - Aktifkan **`RNNOISE`** dan **`COMP`** di strip, atau klik **`FX`** untuk memilih preset seperti **`STREAM PRO`** atau **`FAR MIC`**.
    - Aktifkan **`MUTE MON`** agar suara Anda tidak memantul ke headset, sementara fader **`STR`** tetap mengirim suara ke OBS.
 4. **Sambungkan Game, Discord & Musik:**
-   - Buka aplikasi target dan putar sedikit suara agar sesi audionya aktif di Windows.
-   - Klik **`SCAN APPS`** di pojok kanan atas, lalu pilih aplikasinya di dropdown **`GAME`**, **`DISCORD`**, **`MUSIC`**, atau tambah strip baru dengan **`+ CH`**.
+   - Buka game Anda: saat mode **`AUTO`** pada strip **`GAME`** aktif (menyala putih secara bawaan), Lunamix mendeteksi dan menyambungkan game yang sedang berjalan secara otomatis (aman tanpa injeksi memori anti-cheat).
+   - Jika suatu game atau aplikasi tidak terdeteksi otomatis, klik **`SCAN APPS`** di pojok kanan atas lalu pilih prosesnya secara manual di dropdown **`GAME`**, **`DISCORD`**, **`MUSIC`**, atau tambah strip baru dengan **`+ CH`**.
    - Atur fader **`STR`** untuk audiens dan **`MON`** untuk Anda sendiri; aktifkan **`DUCK`** di kanal Game/Musik bila ingin volume turun otomatis saat Anda berbicara.
 
 > **Auto-Route (`AUTO: ...`):** Setelah Anda memetakan aplikasi ke suatu strip, Lunamix menyimpan nama prosesnya. Saat aplikasi tersebut ditutup lalu dibuka kembali, Lunamix menyambungkannya ulang otomatis dalam sekitar 2 detik.
@@ -162,6 +162,8 @@ flowchart LR
 | **`LINK`** | Semua Strip | Mengunci fader `STR` dan `MON` agar bergerak bersamaan. |
 | **`EQ`** | Semua Strip | Membuka **10-Band Parametric Equalizer** (`32 Hz - 16 kHz`, stepper `[-]/[+]` Hz, kurva `<canvas>`, Live 32-bin FFT RTA, `A/B`, 6 preset). |
 | **`VST`** | Semua Strip | Membuka **VST2 / VST3 Plugin Rack** (maks 4 insert x64, scan folder, `+ FOLDER`, `+ LOAD FILE`, reorder, bypass, parameter live, `GUI` VST2). |
+| **`AUTO`** | Strip `GAME` | Mendeteksi & menyambungkan game aktif secara otomatis (~2 detik, aman untuk anti-cheat). Memilih aplikasi manual atau via `SCAN APPS` akan mengambil alih kontrol secara langsung. |
+| **`SCAN APPS`** | Top Bar | Memindai ulang seluruh sesi audio Windows yang aktif sebagai fallback manual apabila aplikasi tidak terdeteksi otomatis. |
 | **`LIMITER -0.5 DB`** | Master Bus | Soft limiter master untuk mencegah clipping (`> -0.5 dBFS`). |
 | **`AUTO START`** | Top Bar | Menjalankan Lunamix otomatis tersembunyi ke System Tray (`--minimized`) saat login Windows. |
 | **`STREAM` / `GAME` / `VOICE`** | Top Bar | Beralih profil mixer yang tersimpan otomatis ke `%APPDATA%\Lunamix\config.json`. |

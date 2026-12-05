@@ -137,6 +137,8 @@ pub struct ChannelMetaConfig {
     pub index: usize,
     pub label: String,
     pub enabled: bool,
+    #[serde(default)]
+    pub auto_game: Option<bool>,
 }
 
 #[must_use]
@@ -148,6 +150,7 @@ pub fn default_channel_metas() -> Vec<ChannelMetaConfig> {
             index,
             label: (*label).to_string(),
             enabled: index < 4,
+            auto_game: Some(index == 1),
         })
         .collect()
 }
@@ -269,6 +272,9 @@ pub fn load_config(path: &Path) -> LunamixConfig {
             } else {
                 existing.enabled
             };
+            meta.auto_game = Some(existing.auto_game.unwrap_or(meta.index == 1));
+        } else {
+            meta.auto_game = Some(meta.index == 1);
         }
     }
     cfg.channel_metas = normalized_metas;
@@ -400,6 +406,8 @@ mod tests {
         assert_eq!(loaded.active_profile, "GAME");
         assert_eq!(loaded.mic_device_id.as_deref(), Some("mic-legacy"));
         assert_eq!(loaded.channel_metas.len(), MAX_CHANNELS);
+        assert_eq!(loaded.channel_metas[1].auto_game, Some(true));
+        assert_eq!(loaded.channel_metas[2].auto_game, Some(false));
         assert!(loaded.profiles["GAME"].master_limiter);
         assert!(!loaded.profiles["GAME"].mic_hpf);
         assert!(!loaded.profiles["GAME"].resolved_mic_dsp().rnnoise.enabled);
@@ -452,6 +460,20 @@ mod tests {
         assert!((loaded.profiles["STREAM"].resolved_mic_dsp().compressor.makeup_db - 12.0).abs() < 1e-4);
         assert!(loaded.profiles["STREAM"].channels["ch-1"].duck_enabled);
         assert!((loaded.profiles["STREAM"].channels["ch-1"].duck_amount_db - (-14.0)).abs() < 1e-4);
+    }
+
+    #[test]
+    fn auto_game_config_roundtrip_preserves_explicit_false() {
+        let path = unique_test_path("autogame");
+        let mut cfg = LunamixConfig::default();
+        assert_eq!(cfg.channel_metas[1].auto_game, Some(true));
+        cfg.channel_metas[1].auto_game = Some(false);
+
+        save_config(&path, &cfg).expect("save failed");
+        let loaded = load_config(&path);
+        let _ = fs::remove_file(&path);
+
+        assert_eq!(loaded.channel_metas[1].auto_game, Some(false));
     }
 
     #[test]

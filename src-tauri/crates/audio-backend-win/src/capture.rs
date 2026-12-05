@@ -145,13 +145,19 @@ fn enumerate_sessions_mta() -> Result<Vec<AudioSessionInfo>, BackendError> {
             .map(|st| st == AudioSessionStateActive)
             .unwrap_or(false);
 
-        let process_name = query_process_basename(pid).unwrap_or_else(|| format!("PID {pid}"));
+        let exe_path = query_process_image_path(pid);
+        let process_name = exe_path
+            .as_deref()
+            .and_then(|path| Path::new(path).file_name().and_then(|n| n.to_str()))
+            .map(ToOwned::to_owned)
+            .unwrap_or_else(|| format!("PID {pid}"));
         let display_name = query_session_display_name(&ctrl2).unwrap_or_else(|| process_name.clone());
 
         sessions.push(AudioSessionInfo {
             pid,
             process_name,
             display_name,
+            exe_path,
             is_active,
         });
     }
@@ -180,7 +186,7 @@ fn query_session_display_name(ctrl2: &IAudioSessionControl2) -> Option<String> {
     result
 }
 
-fn query_process_basename(pid: u32) -> Option<String> {
+pub(crate) fn query_process_image_path(pid: u32) -> Option<String> {
     // SAFETY: `OpenProcess` with `PROCESS_QUERY_LIMITED_INFORMATION` is safe for any PID.
     let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?;
     let _guard = OwnedHandle(handle);
@@ -199,11 +205,11 @@ fn query_process_basename(pid: u32) -> Option<String> {
     .ok()?;
 
     let full_path = String::from_utf16_lossy(&buf[..len as usize]);
-    let name = Path::new(&full_path)
-        .file_name()
-        .and_then(|n| n.to_str())
-        .map(ToOwned::to_owned)?;
-    Some(name)
+    if full_path.is_empty() {
+        None
+    } else {
+        Some(full_path)
+    }
 }
 
 #[implement(IActivateAudioInterfaceCompletionHandler, IAgileObject)]

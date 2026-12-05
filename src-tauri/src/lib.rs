@@ -62,6 +62,7 @@ pub fn run() {
             commands::get_audio_sessions,
             commands::get_input_devices,
             commands::assign_app_to_channel,
+            commands::set_channel_auto_game,
             commands::assign_mic_to_channel,
             commands::select_profile,
             commands::save_profile_state,

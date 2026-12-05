@@ -29,6 +29,7 @@ export interface ChannelStripProps {
   onRemove: (channelId: string) => void;
   onChangeMicDsp: (dsp: MicDspParams) => void;
   onAssignApp: (pid: number, channelId: string) => void;
+  onToggleAutoGame: (channelId: string, enabled: boolean) => void;
   onAssignMic: (channelId: string, deviceId: string | null) => void;
 }
 
@@ -134,6 +135,7 @@ export function ChannelStrip({
   onRemove,
   onChangeMicDsp,
   onAssignApp,
+  onToggleAutoGame,
   onAssignMic,
 }: ChannelStripProps) {
   const [editing, setEditing] = useState(false);
@@ -209,6 +211,26 @@ export function ChannelStrip({
           )}
 
           <div className="flex items-center gap-1.5">
+            {channel.kind === 'app' && (channel.index === 1 || channel.autoGame) && (
+              <button
+                type="button"
+                aria-pressed={channel.autoGame}
+                aria-label={`Toggle auto active game detection for ${channel.label}`}
+                title="Auto-detect active game (manual selection or SCAN APPS overrides)"
+                onClick={() => onToggleAutoGame(channel.id, !channel.autoGame)}
+                className="tech-label px-1.5 py-0.5 focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
+                style={{
+                  backgroundColor: channel.autoGame ? '#FFFFFF' : '#000000',
+                  color: channel.autoGame ? '#000000' : '#FFFFFF',
+                  border: channel.autoGame
+                    ? '1px solid #FFFFFF'
+                    : '1px solid var(--border-grid)',
+                  fontWeight: channel.autoGame ? 700 : 400,
+                }}
+              >
+                AUTO
+              </button>
+            )}
             <span
               className="tech-label tabular-nums"
               style={{ color: 'var(--text-secondary)' }}
@@ -256,24 +278,42 @@ export function ChannelStrip({
         ) : (
           <select
             aria-label={`${channel.label} application source`}
-            value={channel.assignedPid ?? 0}
-            onChange={(e) => onAssignApp(Number(e.target.value), channel.id)}
+            value={channel.assignedPid ?? (channel.autoGame ? -1 : 0)}
+            onChange={(e) => {
+              const selected = Number(e.target.value);
+              if (selected === -1) {
+                onToggleAutoGame(channel.id, true);
+              } else {
+                onAssignApp(selected, channel.id);
+              }
+            }}
             className="tech-label w-full truncate bg-pitch px-2 py-1.5 text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
             style={{ border: '1px solid var(--border-grid)' }}
           >
+            {(channel.index === 1 || channel.autoGame) && (
+              <option value={-1}>
+                {channel.autoGame && channel.assignedPid === null
+                  ? 'AUTO: SCANNING GAME...'
+                  : 'AUTO: DETECT ACTIVE GAME'}
+              </option>
+            )}
             <option value={0}>
-              {channel.savedAppName
-                ? `AUTO: ${channel.savedAppName.toUpperCase()}`
-                : 'UNASSIGNED'}
+              {channel.autoGame
+                ? 'UNASSIGNED (MANUAL)'
+                : channel.savedAppName
+                  ? `AUTO: ${channel.savedAppName.toUpperCase()}`
+                  : 'UNASSIGNED'}
             </option>
             {channel.assignedPid !== null &&
               !sessions.some((s) => s.pid === channel.assignedPid) && (
                 <option value={channel.assignedPid}>
-                  {channel.assignedAppName ?? `PID ${channel.assignedPid}`}
+                  {channel.autoGame ? 'AUTO: ' : ''}
+                  {(channel.assignedAppName ?? `PID ${channel.assignedPid}`).toUpperCase()}
                 </option>
               )}
             {sessions.map((s) => (
               <option key={s.pid} value={s.pid}>
+                {channel.autoGame && channel.assignedPid === s.pid ? 'AUTO: ' : ''}
                 {s.processName.toUpperCase()} ({s.pid})
               </option>
             ))}

@@ -117,6 +117,7 @@ export interface ChannelState {
   monitorMute: boolean;
   solo: boolean;
   linked: boolean;
+  autoGame: boolean;
   duckEnabled: boolean;
   duckAmountDb: number;
   eqEnabled: boolean;

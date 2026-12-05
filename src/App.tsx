@@ -19,6 +19,7 @@ export default function App() {
     isConnected,
     refreshSessions,
     assignApp,
+    setChannelAutoGame,
     assignMic,
     selectProfile,
     setChannelGain,
@@ -115,6 +116,9 @@ export default function App() {
               onChangeMicDsp={(dsp) => setMicVoiceFx(dsp, true)}
               onAssignApp={(pid, channelId) => {
                 void assignApp(pid, channelId);
+              }}
+              onToggleAutoGame={(channelId, enabled) => {
+                void setChannelAutoGame(channelId, enabled);
               }}
               onAssignMic={(channelId, deviceId) => {
                 void assignMic(channelId, deviceId);

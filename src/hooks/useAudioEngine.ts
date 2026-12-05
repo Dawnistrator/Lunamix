@@ -53,6 +53,7 @@ const DEFAULT_SNAPSHOT: EngineSnapshot = {
       monitorMute: false,
       solo: false,
       linked: false,
+      autoGame: false,
       duckEnabled: false,
       duckAmountDb: -10,
       eqEnabled: false,
@@ -76,6 +77,7 @@ const DEFAULT_SNAPSHOT: EngineSnapshot = {
       monitorMute: false,
       solo: false,
       linked: false,
+      autoGame: true,
       duckEnabled: false,
       duckAmountDb: -10,
       eqEnabled: false,
@@ -99,6 +101,7 @@ const DEFAULT_SNAPSHOT: EngineSnapshot = {
       monitorMute: false,
       solo: false,
       linked: false,
+      autoGame: false,
       duckEnabled: false,
       duckAmountDb: -10,
       eqEnabled: false,
@@ -122,6 +125,7 @@ const DEFAULT_SNAPSHOT: EngineSnapshot = {
       monitorMute: false,
       solo: false,
       linked: false,
+      autoGame: false,
       duckEnabled: false,
       duckAmountDb: -10,
       eqEnabled: false,
@@ -174,6 +178,7 @@ export interface UseAudioEngineResult {
   refreshSessions: () => Promise<void>;
   refreshDevices: () => Promise<void>;
   assignApp: (pid: number, channelId: string) => Promise<void>;
+  setChannelAutoGame: (channelId: string, enabled: boolean) => Promise<void>;
   assignMic: (channelId: string, deviceId: string | null) => Promise<void>;
   selectProfile: (profileName: string) => Promise<void>;
   setChannelGain: (channelId: string, bus: MixBus, normalizedValue: number) => void;
@@ -367,6 +372,7 @@ export function useAudioEngine(): UseAudioEngineResult {
             ch.id === channelId
               ? {
                   ...ch,
+                  autoGame: false,
                   assignedPid: pid > 0 ? pid : null,
                   assignedAppName: pid > 0 ? `PID ${pid}` : null,
                 }
@@ -381,6 +387,34 @@ export function useAudioEngine(): UseAudioEngineResult {
       const updated = await invoke<EngineSnapshot>('assign_app_to_channel', {
         pid,
         channelId,
+      });
+      setSnapshot(updated);
+      await refreshSessions();
+    },
+    [refreshSessions],
+  );
+
+  const setChannelAutoGame = useCallback(
+    async (channelId: string, enabled: boolean) => {
+      if (!isTauriRuntime()) {
+        setSnapshot((prev) => ({
+          ...prev,
+          channels: prev.channels.map((ch) =>
+            ch.id === channelId
+              ? {
+                  ...ch,
+                  autoGame: enabled,
+                  savedAppName: enabled ? null : ch.savedAppName,
+                }
+              : ch,
+          ),
+        }));
+        return;
+      }
+
+      const updated = await invoke<EngineSnapshot>('set_channel_auto_game', {
+        channelId,
+        enabled,
       });
       setSnapshot(updated);
       await refreshSessions();
@@ -932,6 +966,7 @@ export function useAudioEngine(): UseAudioEngineResult {
     refreshSessions,
     refreshDevices,
     assignApp,
+    setChannelAutoGame,
     assignMic,
     selectProfile,
     setChannelGain,
