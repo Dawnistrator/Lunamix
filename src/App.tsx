@@ -89,7 +89,7 @@ export default function App() {
       />
 
       <main className="flex flex-1 overflow-hidden">
-        <div className="flex flex-1 overflow-x-auto">
+        <div className="flex min-w-0 flex-1 overflow-x-auto">
           {snapshot.channels.map((channel) => (
             <ChannelStrip
               key={channel.id}

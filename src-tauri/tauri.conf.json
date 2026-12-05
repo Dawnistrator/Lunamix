@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Lunamix",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "identifier": "com.lunamix.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -15,10 +15,11 @@
         "title": "LUNAMIX",
         "width": 1280,
         "height": 720,
-        "minWidth": 960,
-        "minHeight": 580,
+        "minWidth": 1180,
+        "minHeight": 640,
         "resizable": true,
-        "visible": false,
+        "create": false,
+        "visible": true,
         "backgroundColor": "#000000"
       }
     ],

@@ -4,7 +4,7 @@ pub mod commands;
 pub mod config;
 pub mod state;
 
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
@@ -14,20 +14,30 @@ use audio_backend_win::DeviceHotplugEvent;
 use audio_dsp::{EQ_SPECTRUM_BINS, MAX_CHANNELS};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{Emitter, Manager};
+use tauri::{Emitter, Manager, RunEvent, WebviewWindowBuilder};
 
 use crate::state::{
     AudioEngineState, SharedEngineAtomics, MONITOR_MASTER_METER_IDX, STREAM_MASTER_METER_IDX,
 };
 
 const TELEMETRY_INTERVAL_MS: u64 = 16;
+const TELEMETRY_IDLE_MS: u64 = 120;
+static WINDOW_OPENING: AtomicBool = AtomicBool::new(false);
+
+struct WindowOpeningGuard;
+
+impl Drop for WindowOpeningGuard {
+    fn drop(&mut self) {
+        WINDOW_OPENING.store(false, Ordering::Release);
+    }
+}
 
 /// Runs the Lunamix Tauri v2 desktop application.
 ///
 /// # Panics
 /// Panics if the Tauri application fails to initialize or run.
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .setup(|app| {
             let engine = AudioEngineState::new();
             let atomics = Arc::clone(&engine.atomics);
@@ -46,15 +56,17 @@ pub fn run() {
 
             let start_minimized = std::env::args().any(|arg| arg.eq_ignore_ascii_case("--minimized"));
             if !start_minimized {
-                restore_main_window(app.handle());
+                create_main_window(app.handle());
             }
 
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = window.hide();
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                let engine = window.app_handle().state::<AudioEngineState>();
+                let _ = engine.set_eq_inspect_channel(None);
+                engine.set_mic_fx_inspect(false);
+                let _ = engine.save_current_profile();
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -99,8 +111,19 @@ pub fn run() {
             commands::open_vst_editor,
             commands::close_vst_editor,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running lunamix tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building lunamix tauri application");
+
+    app.run(|app_handle, event| {
+        if let RunEvent::ExitRequested { api, code, .. } = event {
+            if code.is_none() {
+                // Keep Rust audio engine alive in System Tray after WebView2 window is destroyed.
+                api.prevent_exit();
+            } else {
+                let _ = app_handle.state::<AudioEngineState>().save_current_profile();
+            }
+        }
+    });
 }
 
 fn setup_system_tray(app: &tauri::App) -> tauri::Result<()> {
@@ -139,11 +162,47 @@ fn setup_system_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+fn create_main_window(app_handle: &tauri::AppHandle) {
+    if let Some(existing) = app_handle.get_webview_window("main") {
+        let _ = existing.unminimize();
+        let _ = existing.show();
+        let _ = existing.set_focus();
+        return;
+    }
+    if let Some(mut cfg) = app_handle.config().app.windows.first().cloned() {
+        cfg.visible = true;
+        if let Ok(builder) = WebviewWindowBuilder::from_config(app_handle, &cfg) {
+            if let Ok(window) = builder.build() {
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }
+    }
+}
+
 fn restore_main_window(app_handle: &tauri::AppHandle) {
     if let Some(window) = app_handle.get_webview_window("main") {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+        return;
+    }
+    if WINDOW_OPENING
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+    {
+        return;
+    }
+    let handle = app_handle.clone();
+    if thread::Builder::new()
+        .name("lunamix-open-window".to_string())
+        .spawn(move || {
+            let _guard = WindowOpeningGuard;
+            create_main_window(&handle);
+        })
+        .is_err()
+    {
+        WINDOW_OPENING.store(false, Ordering::Release);
     }
 }
 
@@ -154,8 +213,13 @@ fn spawn_telemetry_emitter(app_handle: tauri::AppHandle, atomics: Arc<SharedEngi
             let mut batch: Vec<[f32; 4]> = Vec::with_capacity(MAX_CHANNELS + 2);
             let mut spectrum_batch: Vec<f32> = Vec::with_capacity(EQ_SPECTRUM_BINS);
             let interval = Duration::from_millis(TELEMETRY_INTERVAL_MS);
+            let idle_interval = Duration::from_millis(TELEMETRY_IDLE_MS);
 
             while atomics.running.load(Ordering::Acquire) {
+                if app_handle.webview_windows().is_empty() {
+                    thread::sleep(idle_interval);
+                    continue;
+                }
                 batch.clear();
 
                 for idx in 0..MAX_CHANNELS {

@@ -172,11 +172,11 @@ export function ChannelStrip({
   return (
     <section
       aria-label={`${channel.label} channel strip`}
-      className="flex h-full min-w-[185px] flex-1 flex-col justify-between bg-pitch p-3"
+      className="flex h-full min-w-[208px] flex-1 flex-col justify-between overflow-hidden bg-pitch p-3"
       style={{ borderRight: '1px solid var(--border-grid)' }}
     >
       {/* Header + Inline Rename + Physical Mic or Windows Process Loopback Picker */}
-      <div className="flex flex-col gap-2">
+      <div className="flex min-w-0 flex-col gap-2">
         <div className="flex items-center justify-between gap-1">
           {editing ? (
             <input
@@ -258,7 +258,7 @@ export function ChannelStrip({
             onChange={(e) =>
               onAssignMic(channel.id, e.target.value ? e.target.value : null)
             }
-            className="tech-label w-full truncate bg-pitch px-2 py-1.5 text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
+            className="tech-label min-w-0 w-full truncate bg-pitch px-2 py-1.5 text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
             style={{ border: '1px solid var(--border-grid)' }}
           >
             <option value="">UNASSIGNED</option>
@@ -287,7 +287,7 @@ export function ChannelStrip({
                 onAssignApp(selected, channel.id);
               }
             }}
-            className="tech-label w-full truncate bg-pitch px-2 py-1.5 text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
+            className="tech-label min-w-0 w-full truncate bg-pitch px-2 py-1.5 text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
             style={{ border: '1px solid var(--border-grid)' }}
           >
             {(channel.index === 1 || channel.autoGame) && (
@@ -352,7 +352,7 @@ export function ChannelStrip({
       {/* Status & DSP Buttons (Strict B&W Inversion, Uniform 3-Row Grid) */}
       <div className="flex flex-col gap-1.5">
         {channel.kind === 'mic' ? (
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-[1.25fr_1fr_0.85fr] gap-1.5">
             <button
               type="button"
               aria-pressed={micDsp.rnnoise.enabled}
@@ -365,7 +365,7 @@ export function ChannelStrip({
                   },
                 })
               }
-              className="tech-label py-1 focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
+              className="tech-label whitespace-nowrap px-1 py-1 focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
               style={{
                 backgroundColor: micDsp.rnnoise.enabled ? '#FFFFFF' : '#000000',
                 color: micDsp.rnnoise.enabled ? '#000000' : '#FFFFFF',
@@ -390,7 +390,7 @@ export function ChannelStrip({
                   },
                 })
               }
-              className="tech-label py-1 focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
+              className="tech-label whitespace-nowrap px-1 py-1 focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
               style={{
                 backgroundColor: micDsp.compressor.enabled ? '#FFFFFF' : '#000000',
                 color: micDsp.compressor.enabled ? '#000000' : '#FFFFFF',
@@ -408,7 +408,7 @@ export function ChannelStrip({
               aria-label="Open MIC Voice FX chain"
               aria-pressed={anyVoiceFxActive}
               onClick={onOpenVoiceFx}
-              className="tech-label py-1 focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
+              className="tech-label whitespace-nowrap px-1 py-1 focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
               style={{
                 backgroundColor: anyVoiceFxActive ? '#FFFFFF' : '#000000',
                 color: anyVoiceFxActive ? '#000000' : '#FFFFFF',
