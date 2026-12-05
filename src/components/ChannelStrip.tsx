@@ -177,7 +177,7 @@ export function ChannelStrip({
     >
       {/* Header + Inline Rename + Physical Mic or Windows Process Loopback Picker */}
       <div className="flex min-w-0 flex-col gap-2">
-        <div className="flex items-center justify-between gap-1">
+        <div className="flex h-5 items-center justify-between gap-1">
           {editing ? (
             <input
               type="text"
@@ -194,12 +194,12 @@ export function ChannelStrip({
                   setEditing(false);
                 }
               }}
-              className="tech-label w-28 bg-pitch px-1 py-0.5 font-bold text-white focus-visible:outline-none"
+              className="tech-label h-5 min-w-0 w-28 bg-pitch px-1 font-bold text-white focus-visible:outline-none"
               style={{ border: '1px solid #FFFFFF' }}
             />
           ) : (
             <h2
-              className="tech-label m-0 cursor-text font-bold text-white"
+              className="tech-label m-0 min-w-0 cursor-text truncate font-bold text-white"
               title="Double-click to rename channel"
               onDoubleClick={() => {
                 setDraftLabel(channel.label);
@@ -210,7 +210,7 @@ export function ChannelStrip({
             </h2>
           )}
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             {channel.kind === 'app' && (channel.index === 1 || channel.autoGame) && (
               <button
                 type="button"
@@ -218,7 +218,7 @@ export function ChannelStrip({
                 aria-label={`Toggle auto active game detection for ${channel.label}`}
                 title="Auto-detect active game (manual selection or SCAN APPS overrides)"
                 onClick={() => onToggleAutoGame(channel.id, !channel.autoGame)}
-                className="tech-label px-1.5 py-0.5 focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
+                className="tech-label inline-flex h-5 items-center justify-center px-1.5 focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
                 style={{
                   backgroundColor: channel.autoGame ? '#FFFFFF' : '#000000',
                   color: channel.autoGame ? '#000000' : '#FFFFFF',
@@ -232,7 +232,7 @@ export function ChannelStrip({
               </button>
             )}
             <span
-              className="tech-label tabular-nums"
+              className="tech-label whitespace-nowrap tabular-nums"
               style={{ color: 'var(--text-secondary)' }}
             >
               {channel.kind === 'mic' ? 'MIC IN' : `CH ${channel.index + 1}`}
@@ -242,7 +242,7 @@ export function ChannelStrip({
                 type="button"
                 aria-label={`Remove ${channel.label} channel`}
                 onClick={() => onRemove(channel.id)}
-                className="tech-label px-1 text-white hover:bg-white hover:text-pitch focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
+                className="tech-label inline-flex h-5 w-5 items-center justify-center text-white hover:bg-white hover:text-pitch focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
                 style={{ border: '1px solid var(--border-grid)' }}
               >
                 ×
@@ -258,7 +258,7 @@ export function ChannelStrip({
             onChange={(e) =>
               onAssignMic(channel.id, e.target.value ? e.target.value : null)
             }
-            className="tech-label min-w-0 w-full truncate bg-pitch px-2 py-1.5 text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
+            className="tech-label h-7 min-w-0 w-full truncate bg-pitch px-2 text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
             style={{ border: '1px solid var(--border-grid)' }}
           >
             <option value="">UNASSIGNED</option>
@@ -287,7 +287,7 @@ export function ChannelStrip({
                 onAssignApp(selected, channel.id);
               }
             }}
-            className="tech-label min-w-0 w-full truncate bg-pitch px-2 py-1.5 text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
+            className="tech-label h-7 min-w-0 w-full truncate bg-pitch px-2 text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
             style={{ border: '1px solid var(--border-grid)' }}
           >
             {(channel.index === 1 || channel.autoGame) && (

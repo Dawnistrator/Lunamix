@@ -29,6 +29,8 @@ export default function App() {
     setChannelDucking,
     setChannelEq,
     setEqInspectChannel,
+    saveCustomEqPreset,
+    deleteCustomEqPreset,
     setMicVoiceFx,
     setMicFxInspect,
     setMasterLimiter,
@@ -149,8 +151,11 @@ export default function App() {
           channel={activeEqChannel}
           sampleRate={snapshot.status.sampleRate}
           spectrumRef={spectrumRef}
+          customPresets={snapshot.customEqPresets}
           onChangeEq={setChannelEq}
           onInspectChannel={setEqInspectChannel}
+          onSaveCustomPreset={saveCustomEqPreset}
+          onDeleteCustomPreset={deleteCustomEqPreset}
           onClose={() => setEqChannelId(null)}
         />
       )}

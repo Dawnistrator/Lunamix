@@ -5,6 +5,7 @@ import {
   type AppSession,
   type AudioDeviceInfo,
   type ChannelEqParams,
+  type CustomEqPreset,
   type DiscoveredVstPlugin,
   EQ_BAND_COUNT,
   EQ_MAX_FREQ_HZ,
@@ -36,6 +37,7 @@ const DEFAULT_SNAPSHOT: EngineSnapshot = {
   canAddChannel: true,
   autoStart: false,
   vstScanPaths: [],
+  customEqPresets: [],
   channels: [
     {
       id: 'ch-0',
@@ -192,6 +194,8 @@ export interface UseAudioEngineResult {
     saveImmediately?: boolean,
   ) => void;
   setEqInspectChannel: (channelId: string | null) => void;
+  saveCustomEqPreset: (name: string, eq: ChannelEqParams) => Promise<void>;
+  deleteCustomEqPreset: (presetId: string) => Promise<void>;
   setMicDsp: (hpfEnabled: boolean, gateEnabled: boolean) => void;
   setMicVoiceFx: (dsp: MicDspParams, saveImmediately?: boolean) => void;
   setMicFxInspect: (enabled: boolean) => void;
@@ -219,6 +223,34 @@ export interface UseAudioEngineResult {
   ) => Promise<string>;
   openVstEditor: (slotId: number) => Promise<void>;
   closeVstEditor: (slotId: number) => Promise<void>;
+}
+
+function sanitizeEqParams(eq: ChannelEqParams): ChannelEqParams {
+  const defaults = createDefaultEqBands();
+  const preampDb = Number.isFinite(eq.preampDb)
+    ? Math.min(EQ_MAX_GAIN_DB, Math.max(EQ_MIN_GAIN_DB, eq.preampDb))
+    : 0;
+  const bands = Array.from({ length: EQ_BAND_COUNT }, (_, idx) => {
+    const src = eq.bands[idx] ?? defaults[idx];
+    return {
+      enabled: Boolean(src.enabled),
+      kind: src.kind,
+      freqHz: Number.isFinite(src.freqHz)
+        ? Math.min(EQ_MAX_FREQ_HZ, Math.max(EQ_MIN_FREQ_HZ, src.freqHz))
+        : defaults[idx].freqHz,
+      gainDb: Number.isFinite(src.gainDb)
+        ? Math.min(EQ_MAX_GAIN_DB, Math.max(EQ_MIN_GAIN_DB, src.gainDb))
+        : 0,
+      q: Number.isFinite(src.q)
+        ? Math.min(EQ_MAX_Q, Math.max(EQ_MIN_Q, src.q))
+        : defaults[idx].q,
+    };
+  });
+  return {
+    enabled: Boolean(eq.enabled),
+    preampDb,
+    bands,
+  };
 }
 
 export function useAudioEngine(): UseAudioEngineResult {
@@ -581,31 +613,7 @@ export function useAudioEngine(): UseAudioEngineResult {
       eq: ChannelEqParams,
       saveImmediately = false,
     ) => {
-      const defaults = createDefaultEqBands();
-      const preampDb = Number.isFinite(eq.preampDb)
-        ? Math.min(EQ_MAX_GAIN_DB, Math.max(EQ_MIN_GAIN_DB, eq.preampDb))
-        : 0;
-      const bands = Array.from({ length: EQ_BAND_COUNT }, (_, idx) => {
-        const src = eq.bands[idx] ?? defaults[idx];
-        return {
-          enabled: Boolean(src.enabled),
-          kind: src.kind,
-          freqHz: Number.isFinite(src.freqHz)
-            ? Math.min(EQ_MAX_FREQ_HZ, Math.max(EQ_MIN_FREQ_HZ, src.freqHz))
-            : defaults[idx].freqHz,
-          gainDb: Number.isFinite(src.gainDb)
-            ? Math.min(EQ_MAX_GAIN_DB, Math.max(EQ_MIN_GAIN_DB, src.gainDb))
-            : 0,
-          q: Number.isFinite(src.q)
-            ? Math.min(EQ_MAX_Q, Math.max(EQ_MIN_Q, src.q))
-            : defaults[idx].q,
-        };
-      });
-      const sanitizedEq: ChannelEqParams = {
-        enabled: Boolean(eq.enabled),
-        preampDb,
-        bands,
-      };
+      const sanitizedEq = sanitizeEqParams(eq);
 
       setSnapshot((prev) => ({
         ...prev,
@@ -646,6 +654,64 @@ export function useAudioEngine(): UseAudioEngineResult {
     if (isTauriRuntime()) {
       void invoke('set_eq_inspect_channel', { channelId });
     }
+  }, []);
+
+  const saveCustomEqPreset = useCallback(
+    async (name: string, eq: ChannelEqParams) => {
+      const cleanName = name.trim().replace(/\s+/g, ' ').slice(0, 16).trim().toUpperCase();
+      if (!cleanName) {
+        throw new Error('PRESET NAME REQUIRED');
+      }
+      const sanitizedEq = sanitizeEqParams(eq);
+      if (!isTauriRuntime()) {
+        const slug =
+          cleanName
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '') || 'preset';
+        setSnapshot((prev) => {
+          const existing = prev.customEqPresets.find((p) => p.name === cleanName);
+          if (existing) {
+            return {
+              ...prev,
+              customEqPresets: prev.customEqPresets.map((p) =>
+                p.id === existing.id ? { ...p, ...sanitizedEq } : p,
+              ),
+            };
+          }
+          const nextPreset: CustomEqPreset = {
+            id: slug,
+            name: cleanName,
+            ...sanitizedEq,
+          };
+          return {
+            ...prev,
+            customEqPresets: [...prev.customEqPresets.slice(0, 23), nextPreset],
+          };
+        });
+        return;
+      }
+      const updated = await invoke<EngineSnapshot>('save_custom_eq_preset', {
+        name: cleanName,
+        eq: sanitizedEq,
+      });
+      setSnapshot(updated);
+    },
+    [],
+  );
+
+  const deleteCustomEqPreset = useCallback(async (presetId: string) => {
+    if (!isTauriRuntime()) {
+      setSnapshot((prev) => ({
+        ...prev,
+        customEqPresets: prev.customEqPresets.filter((p) => p.id !== presetId),
+      }));
+      return;
+    }
+    const updated = await invoke<EngineSnapshot>('delete_custom_eq_preset', {
+      presetId,
+    });
+    setSnapshot(updated);
   }, []);
 
   const setMicDsp = useCallback((hpfEnabled: boolean, gateEnabled: boolean) => {
@@ -976,6 +1042,8 @@ export function useAudioEngine(): UseAudioEngineResult {
     setChannelDucking,
     setChannelEq,
     setEqInspectChannel,
+    saveCustomEqPreset,
+    deleteCustomEqPreset,
     setMicDsp,
     setMicVoiceFx,
     setMicFxInspect,

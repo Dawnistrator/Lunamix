@@ -46,7 +46,7 @@ Panel Voice FX menyediakan **5 preset** (`FLAT / OFF`, `STREAM PRO`, `FAR MIC` u
 Kanal aplikasi (`GAME`, `MUSIC`, `DISCORD`, atau kanal tambahan) dapat mengaktifkan **`DUCK`** untuk menurunkan volume latar secara otomatis (`-6`, `-10`, `-14`, atau `-18 dB`) ketika Anda berbicara di `MIC`, lalu memulihkannya dengan mulus saat Anda diam.
 
 ### 10-Band Parametric Equalizer (`EQ`)
-Tersedia di setiap kanal (`32 Hz - 16 kHz`) dengan kurva interaktif `<canvas>`, **Live 32-bin post-DSP FFT Spectrum RTA**, stepper frekuensi presisi `[-]/[+]` (`Shift+Click` = `1 Hz`), 5 tipe filter (`LS`, `PK`, `HS`, `HP`, `LP`), `Freq / Gain / Q`, `Preamp`, komparasi **`A/B`**, dan bar 6 preset simetris (`FLAT`, `VOICE`, `PODCAST`, `FPS GAME`, `BASS`, `SOFT BG`).
+Tersedia di setiap kanal (`32 Hz - 16 kHz`) dengan kurva interaktif `<canvas>`, **Live 32-bin post-DSP FFT Spectrum RTA**, stepper frekuensi presisi `[-]/[+]` (`Shift+Click` = `1 Hz`), 5 tipe filter (`LS`, `PK`, `HS`, `HP`, `LP`), `Freq / Gain / Q`, `Preamp`, komparasi **`A/B`**, bar 6 preset simetris (`FLAT`, `VOICE`, `PODCAST`, `FPS GAME`, `BASS`, `SOFT BG`), serta bar **`USER`** untuk menyimpan, memuat, menimpa (`OVERWRITE`), dan menghapus preset kustom lintas kanal (maksimal 24 preset di `%APPDATA%\Lunamix\config.json`).
 
 ### VST2 / VST3 Plugin Rack (`VST`)
 Pasang hingga **4 insert plugin x64 per kanal** dengan pemindaian aman folder standar Windows (`C:\Program Files\Common Files\VST3`, `C:\Program Files\VSTPlugins`, dan lainnya), penambahan folder kustom (`+ FOLDER`), pemilih file langsung (`+ LOAD FILE`), bypass (`ON/BYP`), pengurutan slot (`▲/▼`), kontrol parameter live, serta jendela **`GUI`** native untuk plugin VST2.
@@ -160,7 +160,7 @@ flowchart LR
 | **`MUTE STR` / `MUTE MON`** | Semua Strip | Mematikan audio kanal pada bus Stream atau Monitor secara terpisah. |
 | **`SOLO`** | Semua Strip | Mengisolasi kanal ke **MONITOR** saja untuk pengecekan tanpa memutus audio ke **STREAM**. |
 | **`LINK`** | Semua Strip | Mengunci fader `STR` dan `MON` agar bergerak bersamaan. |
-| **`EQ`** | Semua Strip | Membuka **10-Band Parametric Equalizer** (`32 Hz - 16 kHz`, stepper `[-]/[+]` Hz, kurva `<canvas>`, Live 32-bin FFT RTA, `A/B`, 6 preset). |
+| **`EQ`** | Semua Strip | Membuka **10-Band Parametric Equalizer** (`32 Hz - 16 kHz`, stepper `[-]/[+]` Hz, kurva `<canvas>`, Live 32-bin FFT RTA, `A/B`, 6 preset pabrik, dan preset kustom **`USER`**). |
 | **`VST`** | Semua Strip | Membuka **VST2 / VST3 Plugin Rack** (maks 4 insert x64, scan folder, `+ FOLDER`, `+ LOAD FILE`, reorder, bypass, parameter live, `GUI` VST2). |
 | **`AUTO`** | Strip `GAME` | Mendeteksi & menyambungkan game aktif secara otomatis (~2 detik, aman untuk anti-cheat). Memilih aplikasi manual atau via `SCAN APPS` akan mengambil alih kontrol secara langsung. |
 | **`SCAN APPS`** | Top Bar | Memindai ulang seluruh sesi audio Windows yang aktif sebagai fallback manual apabila aplikasi tidak terdeteksi otomatis. |

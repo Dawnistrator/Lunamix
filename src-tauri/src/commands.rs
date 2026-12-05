@@ -7,7 +7,9 @@ use audio_dsp::{ChannelEqParams, MicDspParams, MixBus};
 use audio_vst_win::DiscoveredVstPlugin;
 use tauri::State;
 
-use crate::state::{AppSessionDto, AudioDeviceDto, AudioEngineState, EngineSnapshotDto};
+use crate::state::{
+    AppSessionDto, AudioDeviceDto, AudioEngineState, EngineSnapshotDto,
+};
 
 /// Returns the current engine, channel, and master bus snapshot.
 #[tauri::command]
@@ -231,6 +233,25 @@ pub fn set_eq_inspect_channel(
     channel_id: Option<String>,
 ) -> Result<(), String> {
     state.set_eq_inspect_channel(channel_id.as_deref())
+}
+
+/// Saves or overwrites a shared custom 10-band EQ preset and returns the updated snapshot.
+#[tauri::command]
+pub fn save_custom_eq_preset(
+    state: State<'_, AudioEngineState>,
+    name: String,
+    eq: ChannelEqParams,
+) -> Result<EngineSnapshotDto, String> {
+    state.save_custom_eq_preset(&name, eq)
+}
+
+/// Deletes a shared custom 10-band EQ preset by ID and returns the updated snapshot.
+#[tauri::command]
+pub fn delete_custom_eq_preset(
+    state: State<'_, AudioEngineState>,
+    preset_id: String,
+) -> Result<EngineSnapshotDto, String> {
+    state.delete_custom_eq_preset(&preset_id)
 }
 
 /// Returns whether Lunamix is registered to start automatically at Windows login.

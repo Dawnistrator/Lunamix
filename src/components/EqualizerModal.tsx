@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   type ChannelEqParams,
   type ChannelState,
+  type CustomEqPreset,
   EQ_BAND_COUNT,
   EQ_BAND_FREQS,
   EQ_MAX_FREQ_HZ,
@@ -20,12 +21,15 @@ export interface EqualizerModalProps {
   channel: ChannelState;
   sampleRate: number;
   spectrumRef: React.RefObject<Float32Array>;
+  customPresets: CustomEqPreset[];
   onChangeEq: (
     channelId: string,
     eq: ChannelEqParams,
     saveImmediately?: boolean,
   ) => void;
   onInspectChannel: (channelId: string | null) => void;
+  onSaveCustomPreset: (name: string, eq: ChannelEqParams) => Promise<void>;
+  onDeleteCustomPreset: (presetId: string) => Promise<void>;
   onClose: () => void;
 }
 
@@ -274,12 +278,40 @@ function formatEqDb(gainDb: number): string {
   return `${sign}${rounded.toFixed(1)}`;
 }
 
+function eqMatchesPreset(eq: ChannelEqParams, preset: CustomEqPreset): boolean {
+  if (
+    eq.enabled !== preset.enabled ||
+    Math.abs(eq.preampDb - preset.preampDb) > 0.05 ||
+    eq.bands.length !== preset.bands.length
+  ) {
+    return false;
+  }
+  return eq.bands.every((band, idx) => {
+    const target = preset.bands[idx];
+    if (!target) return false;
+    return (
+      band.enabled === target.enabled &&
+      band.kind === target.kind &&
+      Math.abs(band.freqHz - target.freqHz) < 0.5 &&
+      Math.abs(band.gainDb - target.gainDb) < 0.05 &&
+      Math.abs(band.q - target.q) < 0.02
+    );
+  });
+}
+
+function normalizeDraftName(raw: string): string {
+  return raw.trim().replace(/\s+/g, ' ').slice(0, 16).trim().toUpperCase();
+}
+
 export function EqualizerModal({
   channel,
   sampleRate,
   spectrumRef,
+  customPresets,
   onChangeEq,
   onInspectChannel,
+  onSaveCustomPreset,
+  onDeleteCustomPreset,
   onClose,
 }: EqualizerModalProps) {
   const [selectedBand, setSelectedBand] = useState<number>(0);
@@ -292,6 +324,12 @@ export function EqualizerModal({
   const [freqDraft, setFreqDraft] = useState<string>(() =>
     String(Math.round(channel.eqBands[0]?.freqHz ?? 32)),
   );
+  const [presetNameDraft, setPresetNameDraft] = useState<string>('');
+  const [savingPreset, setSavingPreset] = useState<boolean>(false);
+  const [presetStatusText, setPresetStatusText] = useState<string | null>(null);
+  const [presetError, setPresetError] = useState<string | null>(null);
+  const [deletingPresetId, setDeletingPresetId] = useState<string | null>(null);
+  const savedFeedbackTimerRef = useRef<number | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -316,6 +354,14 @@ export function EqualizerModal({
   useEffect(() => {
     setFreqDraft(String(Math.round(activeBand.freqHz)));
   }, [selectedBand, activeBand.freqHz]);
+
+  useEffect(() => {
+    return () => {
+      if (savedFeedbackTimerRef.current !== null) {
+        window.clearTimeout(savedFeedbackTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     onInspectChannel(channel.id);
@@ -809,7 +855,7 @@ export function EqualizerModal({
         {/* Row 2: Symmetrical 6 Studio Presets */}
         <div className="my-2 flex items-center gap-2">
           <span
-            className="tech-label shrink-0"
+            className="tech-label w-14 shrink-0"
             style={{ color: 'var(--text-secondary)' }}
           >
             PRESETS
@@ -819,7 +865,8 @@ export function EqualizerModal({
               <button
                 key={preset.label}
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  setPresetError(null);
                   onChangeEq(
                     channel.id,
                     {
@@ -828,8 +875,8 @@ export function EqualizerModal({
                       bands: preset.bands.map((b) => ({ ...b })),
                     },
                     true,
-                  )
-                }
+                  );
+                }}
                 className="tech-label flex h-7 w-full items-center justify-center whitespace-nowrap px-2 text-white hover:bg-white hover:text-pitch focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
                 style={{ border: '1px solid var(--border-grid)' }}
               >
@@ -838,6 +885,176 @@ export function EqualizerModal({
             ))}
           </div>
         </div>
+
+        {/* Row 2B: Shared Custom User EQ Presets */}
+        <div className="mb-2 flex items-center gap-2">
+          <span
+            className="tech-label w-14 shrink-0"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            USER
+          </span>
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <form
+              className="flex shrink-0 items-center"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const cleanName = normalizeDraftName(presetNameDraft);
+                if (!cleanName || savingPreset) return;
+                setSavingPreset(true);
+                setPresetError(null);
+                void onSaveCustomPreset(cleanName, {
+                  enabled: eqStateRef.current.enabled,
+                  preampDb: eqStateRef.current.preampDb,
+                  bands: eqStateRef.current.bands.map((b) => ({ ...b })),
+                })
+                  .then(() => {
+                    setPresetNameDraft(cleanName);
+                    setPresetStatusText('SAVED');
+                    if (savedFeedbackTimerRef.current !== null) {
+                      window.clearTimeout(savedFeedbackTimerRef.current);
+                    }
+                    savedFeedbackTimerRef.current = window.setTimeout(() => {
+                      setPresetStatusText(null);
+                      savedFeedbackTimerRef.current = null;
+                    }, 1200);
+                  })
+                  .catch((err: unknown) => {
+                    const msg =
+                      err instanceof Error ? err.message : String(err);
+                    setPresetError(msg.toUpperCase());
+                  })
+                  .finally(() => {
+                    setSavingPreset(false);
+                  });
+              }}
+            >
+              <input
+                type="text"
+                value={presetNameDraft}
+                onChange={(e) => {
+                  setPresetNameDraft(e.target.value);
+                  if (presetError) setPresetError(null);
+                }}
+                maxLength={16}
+                placeholder="PRESET NAME"
+                aria-label="Custom EQ preset name"
+                className="tech-label h-7 w-32 bg-pitch px-2 text-white uppercase placeholder:text-white/40 focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
+                style={{ border: '1px solid var(--border-grid)' }}
+              />
+              <button
+                type="submit"
+                disabled={
+                  savingPreset ||
+                  normalizeDraftName(presetNameDraft).length === 0
+                }
+                className="tech-label h-7 shrink-0 bg-pitch px-2.5 text-white hover:bg-white hover:text-pitch disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
+                style={{
+                  border: '1px solid var(--border-grid)',
+                  borderLeft: 'none',
+                }}
+              >
+                {presetStatusText ??
+                  (customPresets.some(
+                    (p) => p.name === normalizeDraftName(presetNameDraft),
+                  )
+                    ? 'OVERWRITE'
+                    : 'SAVE')}
+              </button>
+            </form>
+
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
+              {customPresets.length === 0 ? (
+                <span
+                  className="tech-label whitespace-nowrap"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  NO SAVED PRESETS
+                </span>
+              ) : (
+                customPresets.map((preset) => {
+                  const isActive = eqMatchesPreset(currentEq, preset);
+                  return (
+                    <div
+                      key={preset.id}
+                      className="flex h-7 shrink-0 items-stretch"
+                      style={{ border: '1px solid var(--border-grid)' }}
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={isActive}
+                        title={`Load custom EQ preset ${preset.name}`}
+                        onClick={() => {
+                          setPresetError(null);
+                          setPresetNameDraft(preset.name);
+                          onChangeEq(
+                            channel.id,
+                            {
+                              enabled: preset.enabled,
+                              preampDb: preset.preampDb,
+                              bands: preset.bands.map((b) => ({ ...b })),
+                            },
+                            true,
+                          );
+                        }}
+                        className={`tech-label flex items-center whitespace-nowrap px-2 focus-visible:outline focus-visible:outline-1 focus-visible:outline-white ${
+                          isActive
+                            ? 'bg-white text-pitch'
+                            : 'bg-pitch text-white hover:bg-white hover:text-pitch'
+                        }`}
+                      >
+                        {preset.name}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete custom EQ preset ${preset.name}`}
+                        title={`Delete ${preset.name}`}
+                        disabled={deletingPresetId === preset.id}
+                        onClick={() => {
+                          setPresetError(null);
+                          setDeletingPresetId(preset.id);
+                          void onDeleteCustomPreset(preset.id)
+                            .then(() => {
+                              if (
+                                normalizeDraftName(presetNameDraft) ===
+                                preset.name
+                              ) {
+                                setPresetNameDraft('');
+                              }
+                            })
+                            .catch((err: unknown) => {
+                              const msg =
+                                err instanceof Error
+                                  ? err.message
+                                  : String(err);
+                              setPresetError(msg.toUpperCase());
+                            })
+                            .finally(() => {
+                              setDeletingPresetId(null);
+                            });
+                        }}
+                        className="tech-label flex w-6 items-center justify-center bg-pitch text-white hover:bg-white hover:text-pitch disabled:opacity-40 focus-visible:outline focus-visible:outline-1 focus-visible:outline-white"
+                        style={{ borderLeft: '1px solid var(--border-grid)' }}
+                      >
+                        X
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+
+        {presetError && (
+          <div
+            role="alert"
+            className="mb-2 px-2 py-1 tech-label text-white"
+            style={{ border: '1px solid var(--border-active)' }}
+          >
+            {presetError}
+          </div>
+        )}
 
         {/* Row 3: 60 FPS Interactive Curve + Live 32-Bin FFT RTA Spectrum */}
         <div

@@ -35,7 +35,9 @@ use ringbuf::traits::{Consumer, Producer, Split};
 use ringbuf::{HeapCons, HeapProd, HeapRb};
 
 use crate::config::{
-    default_config_path, load_config, save_config, ChannelMixPreset, LunamixConfig, ProfilePreset,
+    default_config_path, load_config, make_unique_eq_preset_id, sanitize_eq_preset_name,
+    save_config, ChannelMixPreset, LunamixConfig, ProfilePreset, SavedEqPreset,
+    MAX_CUSTOM_EQ_PRESETS,
 };
 
 pub const MONITOR_MASTER_METER_IDX: usize = 8;
@@ -122,6 +124,29 @@ pub struct EngineStatusDto {
 
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct CustomEqPresetDto {
+    pub id: String,
+    pub name: String,
+    pub enabled: bool,
+    pub preamp_db: f32,
+    pub bands: [EqBandParams; EQ_BAND_COUNT],
+}
+
+impl From<&SavedEqPreset> for CustomEqPresetDto {
+    fn from(preset: &SavedEqPreset) -> Self {
+        let resolved = preset.resolved_eq_params();
+        Self {
+            id: preset.id.clone(),
+            name: preset.name.clone(),
+            enabled: resolved.enabled,
+            preamp_db: resolved.preamp_db,
+            bands: resolved.bands,
+        }
+    }
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct EngineSnapshotDto {
     pub active_profile: String,
     pub profiles: Vec<String>,
@@ -135,6 +160,7 @@ pub struct EngineSnapshotDto {
     pub can_add_channel: bool,
     pub auto_start: bool,
     pub vst_scan_paths: Vec<String>,
+    pub custom_eq_presets: Vec<CustomEqPresetDto>,
     pub status: EngineStatusDto,
 }
 
@@ -855,6 +881,12 @@ impl AudioEngineState {
             can_add_channel,
             auto_start: is_autostart_enabled(),
             vst_scan_paths: control.config.vst_scan_paths.clone(),
+            custom_eq_presets: control
+                .config
+                .custom_eq_presets
+                .iter()
+                .map(CustomEqPresetDto::from)
+                .collect(),
             status: EngineStatusDto {
                 sample_rate: SAMPLE_RATE,
                 block_frames: BLOCK_FRAMES,
@@ -894,6 +926,7 @@ impl AudioEngineState {
             can_add_channel: false,
             auto_start: is_autostart_enabled(),
             vst_scan_paths: Vec::new(),
+            custom_eq_presets: Vec::new(),
             status: EngineStatusDto {
                 sample_rate: SAMPLE_RATE,
                 block_frames: BLOCK_FRAMES,
@@ -1432,6 +1465,72 @@ impl AudioEngineState {
             .lock()
             .map_err(|_| "control plane lock poisoned".to_string())?;
         control.persist_config(&self.atomics)
+    }
+
+    /// Saves or overwrites a shared custom 10-band EQ preset on disk.
+    pub fn save_custom_eq_preset(
+        &self,
+        name: &str,
+        eq: ChannelEqParams,
+    ) -> Result<EngineSnapshotDto, String> {
+        let clean_name =
+            sanitize_eq_preset_name(name).ok_or_else(|| "preset name cannot be empty".to_string())?;
+        {
+            let mut control = self
+                .control
+                .lock()
+                .map_err(|_| "control plane lock poisoned".to_string())?;
+            if let Some(existing) = control
+                .config
+                .custom_eq_presets
+                .iter_mut()
+                .find(|p| p.name == clean_name)
+            {
+                let id = existing.id.clone();
+                *existing = SavedEqPreset::from_params(id, clean_name, &eq);
+            } else {
+                if control.config.custom_eq_presets.len() >= MAX_CUSTOM_EQ_PRESETS {
+                    return Err(format!(
+                        "maximum {MAX_CUSTOM_EQ_PRESETS} custom EQ presets reached"
+                    ));
+                }
+                let id = {
+                    let existing_ids: Vec<&str> = control
+                        .config
+                        .custom_eq_presets
+                        .iter()
+                        .map(|p| p.id.as_str())
+                        .collect();
+                    make_unique_eq_preset_id(&clean_name, &existing_ids)
+                };
+                control
+                    .config
+                    .custom_eq_presets
+                    .push(SavedEqPreset::from_params(id, clean_name, &eq));
+            }
+            control.persist_config(&self.atomics)?;
+        }
+        Ok(self.snapshot())
+    }
+
+    /// Deletes a shared custom 10-band EQ preset by ID and persists the updated config.
+    pub fn delete_custom_eq_preset(&self, preset_id: &str) -> Result<EngineSnapshotDto, String> {
+        {
+            let mut control = self
+                .control
+                .lock()
+                .map_err(|_| "control plane lock poisoned".to_string())?;
+            let before = control.config.custom_eq_presets.len();
+            control
+                .config
+                .custom_eq_presets
+                .retain(|p| p.id != preset_id);
+            if control.config.custom_eq_presets.len() == before {
+                return Err(format!("custom EQ preset {preset_id} not found"));
+            }
+            control.persist_config(&self.atomics)?;
+        }
+        Ok(self.snapshot())
     }
 
     /// Updates channel 0 (MIC) legacy HPF and Noise Gate DSP toggles atomically and persists.

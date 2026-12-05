@@ -144,6 +144,14 @@ export interface EngineStatus {
   xrunCount: number;
 }
 
+export interface CustomEqPreset {
+  id: string;
+  name: string;
+  enabled: boolean;
+  preampDb: number;
+  bands: EqBandParams[];
+}
+
 export interface EngineSnapshot {
   activeProfile: string;
   profiles: string[];
@@ -157,6 +165,7 @@ export interface EngineSnapshot {
   canAddChannel: boolean;
   autoStart: boolean;
   vstScanPaths: string[];
+  customEqPresets: CustomEqPreset[];
   status: EngineStatus;
 }
 

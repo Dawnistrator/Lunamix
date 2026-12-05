@@ -93,6 +93,8 @@ pub fn run() {
             commands::set_output_device,
             commands::set_channel_eq,
             commands::set_eq_inspect_channel,
+            commands::save_custom_eq_preset,
+            commands::delete_custom_eq_preset,
             commands::get_auto_start,
             commands::set_auto_start,
             commands::set_mic_voice_fx,
